@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>顯微鏡操作推盤</title>
+<style>
+  /* ===== 全域設定 ===== */
+  :root{
+    --bg1:#a8edea; --bg2:#fed6e3; --bg3:#fbc2eb;
+    --ink:#2d2352; --panel:#ffffff; --line:#eadff5;
+    --brand:#7b2ff7; --brand2:#f107a3;
+    --gap: clamp(6px, 1.6vw, 12px);
+    --radius: 18px;
+    --shadow: 0 10px 30px rgba(90,40,150,.18);
+    font-size:18px;
+  }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{ margin:0; padding:0; }
+  body{
+    font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+    color:var(--ink);
+    min-height:100vh;
+    background:linear-gradient(135deg,var(--bg1),var(--bg2) 45%,var(--bg3));
+    background-attachment:fixed;
+    overflow-x:hidden;
+    line-height:1.5;
+  }
+  /* 背景漂浮的細胞裝飾 */
+  .bubbles{ position:fixed; inset:0; z-index:0; overflow:hidden; pointer-events:none; }
+  .bubbles span{
+    position:absolute; bottom:-80px; border-radius:50%;
+    background:radial-gradient(circle at 35% 30%, rgba(255,255,255,.85), rgba(255,255,255,.15) 60%, transparent 70%);
+    border:2px solid rgba(255,255,255,.5);
+    animation: floatUp linear infinite;
+  }
+  @keyframes floatUp{
+    0%{ transform:translateY(0) scale(.7); opacity:0; }
+    10%{ opacity:.9; }
+    90%{ opacity:.7; }
+    100%{ transform:translateY(-110vh) scale(1.1); opacity:0; }
+  }
+
+  .wrap{ position:relative; z-index:1; max-width:1080px; margin:0 auto; padding:16px 14px 40px; }
+
+  /* ===== 標題 ===== */
+  header.top{ text-align:center; margin:6px 0 14px; }
+  .logo-row{ display:flex; align-items:center; justify-content:center; gap:12px; flex-wrap:wrap; }
+  .logo-row svg{ width:64px; height:64px; filter:drop-shadow(0 4px 6px rgba(90,40,150,.25)); }
+  h1{
+    margin:0; font-size:clamp(28px, 6vw, 46px); font-weight:900; letter-spacing:1px;
+    background:linear-gradient(90deg,#7b2ff7,#f107a3,#ff8c00);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    text-shadow:0 2px 0 rgba(255,255,255,.4);
+  }
+  .subtitle{ margin:8px auto 0; max-width:640px; font-size:clamp(15px,3.4vw,19px); font-weight:600; color:#5a4a86; }
+
+  /* ===== 數據列 ===== */
+  .stats{ display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin:14px 0; }
+  .stat{
+    background:var(--panel); border-radius:16px; padding:12px 8px; text-align:center;
+    box-shadow:var(--shadow); border:2px solid #fff;
+  }
+  .stat .label{ font-size:15px; font-weight:700; color:#8a79b8; }
+  .stat .value{ font-size:clamp(22px,5vw,30px); font-weight:900; color:var(--brand); font-variant-numeric:tabular-nums; }
+  .stat.score .value{ color:var(--brand2); }
+
+  /* ===== 主要區塊 ===== */
+  .main{ display:grid; grid-template-columns:1fr; gap:18px; }
+  @media(min-width:860px){ .main{ grid-template-columns:minmax(300px,460px) 1fr; align-items:start; } }
+
+  .board-card{ background:rgba(255,255,255,.55); border-radius:var(--radius); padding:16px; box-shadow:var(--shadow); border:2px solid #fff; backdrop-filter:blur(4px); }
+
+  /* ===== 拼盤 ===== */
+  .board{
+    position:relative; width:100%; aspect-ratio:1/1;
+    background:linear-gradient(135deg,#efe6ff,#ffe6f6);
+    border-radius:16px; padding:6px; box-shadow:inset 0 0 0 3px #fff, inset 0 6px 18px rgba(120,60,180,.18);
+    touch-action:none;
+  }
+  .tile{
+    position:absolute; top:0; left:0; width:33.333%; height:33.333%; padding:2%;
+    transition:transform .22s cubic-bezier(.34,1.4,.5,1);
+    cursor:pointer; will-change:transform;
+  }
+  .tile .face{
+    width:100%; height:100%; border-radius:14px;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    color:#fff; text-align:center; user-select:none; position:relative; overflow:hidden;
+    box-shadow:0 6px 0 rgba(0,0,0,.14), 0 8px 16px rgba(0,0,0,.18);
+    border:3px solid rgba(255,255,255,.65);
+    transition:filter .15s, box-shadow .1s, transform .1s;
+  }
+  .tile:active .face{ transform:translateY(3px); box-shadow:0 3px 0 rgba(0,0,0,.14), 0 5px 10px rgba(0,0,0,.18); }
+  .tile .num{
+    position:absolute; top:6px; left:8px; font-size:clamp(14px,3vw,18px); font-weight:900;
+    background:rgba(255,255,255,.9); color:#333; width:1.7em; height:1.7em; border-radius:50%;
+    display:flex; align-items:center; justify-content:center; box-shadow:0 2px 4px rgba(0,0,0,.2);
+  }
+  .tile .icon{ font-size:clamp(30px,8vw,46px); line-height:1; margin-bottom:2px; filter:drop-shadow(0 2px 2px rgba(0,0,0,.2)); }
+  .tile .name{ font-size:clamp(14px,3.6vw,19px); font-weight:900; text-shadow:0 1px 3px rgba(0,0,0,.35); padding:0 4px; }
+  .tile.correct .face{ outline:3px solid #ffe600; box-shadow:0 0 0 3px #ffe600, 0 6px 0 rgba(0,0,0,.14), 0 8px 18px rgba(255,220,0,.5); }
+  .tile.shake{ animation:shake .3s; }
+  @keyframes shake{ 0%,100%{transform:translate(var(--tx),var(--ty));} 25%{transform:translate(calc(var(--tx) + 5px),var(--ty));} 75%{transform:translate(calc(var(--tx) - 5px),var(--ty));} }
+
+  /* ===== 控制按鈕 ===== */
+  .controls{ display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin-top:14px; }
+  .btn{
+    border:none; border-radius:14px; padding:14px 10px; font-size:clamp(16px,3.8vw,20px); font-weight:800;
+    color:#fff; cursor:pointer; box-shadow:0 5px 0 rgba(0,0,0,.16), 0 6px 14px rgba(0,0,0,.14);
+    display:flex; align-items:center; justify-content:center; gap:8px; transition:transform .08s, box-shadow .08s, filter .15s;
+    font-family:inherit;
+  }
+  .btn:active{ transform:translateY(4px); box-shadow:0 1px 0 rgba(0,0,0,.16); }
+  .btn:disabled{ filter:grayscale(.6) opacity(.55); cursor:not-allowed; }
+  .btn .bi{ font-size:1.2em; }
+  .btn-new{ background:linear-gradient(135deg,#7b2ff7,#5b16d0); }
+  .btn-undo{ background:linear-gradient(135deg,#00b894,#00997a); }
+  .btn-hint{ background:linear-gradient(135deg,#ff8c00,#ff6b00); }
+  .btn-sound{ background:linear-gradient(135deg,#e84393,#c72d7a); }
+  .btn-wide{ grid-column:1/-1; background:linear-gradient(135deg,#0984e3,#0768b3); }
+
+  /* ===== 側邊面板 ===== */
+  .side{ display:grid; gap:18px; }
+  .panel{ background:var(--panel); border-radius:var(--radius); padding:16px 18px; box-shadow:var(--shadow); border:2px solid #fff; }
+  .panel h2{ margin:0 0 12px; font-size:clamp(19px,4.4vw,23px); font-weight:900; display:flex; align-items:center; gap:8px; color:#5a2ea6; }
+  .panel h2 .tag{ font-size:14px; font-weight:700; background:#f0e7ff; color:#7b2ff7; padding:3px 10px; border-radius:20px; }
+
+  .steps{ display:grid; gap:8px; }
+  .step-item{
+    display:flex; align-items:center; gap:12px; padding:9px 12px; border-radius:12px;
+    background:linear-gradient(90deg,var(--c,#7b2ff7) 0 6px, #faf6ff 6px);
+    border:1px solid var(--line); transition:transform .12s, box-shadow .12s;
+  }
+  .step-item.flash{ animation:flash 1.4s ease; }
+  @keyframes flash{ 0%,100%{transform:scale(1); box-shadow:none;} 30%{transform:scale(1.03); box-shadow:0 6px 16px rgba(123,47,247,.3);} }
+  .step-item .si-num{ font-weight:900; font-size:19px; color:var(--c,#7b2ff7); min-width:1.6em; text-align:center; }
+  .step-item .si-ic{ font-size:26px; }
+  .step-item .si-txt b{ font-size:clamp(16px,3.6vw,18px); }
+  .step-item .si-txt small{ display:block; color:#7a6ca0; font-size:14.5px; font-weight:600; }
+
+  /* 排行榜 */
+  .lb{ display:grid; gap:7px; }
+  .lb-row{ display:grid; grid-template-columns:38px 1fr auto; align-items:center; gap:8px; padding:9px 10px; border-radius:12px; background:#faf6ff; border:1px solid var(--line); font-size:16.5px; }
+  .lb-row .rk{ font-weight:900; font-size:19px; text-align:center; }
+  .lb-row:nth-child(1) .rk{ color:#ffb800; } .lb-row:nth-child(2) .rk{ color:#9aa7b8; } .lb-row:nth-child(3) .rk{ color:#cd7f32; }
+  .lb-row .nm{ font-weight:800; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .lb-row .sc{ font-weight:900; color:var(--brand2); font-variant-numeric:tabular-nums; }
+  .lb-row .meta{ font-size:13px; color:#8a79b8; font-weight:600; }
+  .lb-empty{ text-align:center; color:#9a8bc0; padding:16px; font-weight:600; }
+  .lb-clear{ margin-top:6px; background:none; border:none; color:#b59adf; font-size:14px; cursor:pointer; font-family:inherit; text-decoration:underline; }
+
+  /* ===== 過關彈窗 ===== */
+  .modal-mask{ position:fixed; inset:0; background:rgba(45,30,80,.55); display:none; align-items:center; justify-content:center; z-index:50; padding:16px; backdrop-filter:blur(3px); }
+  .modal-mask.show{ display:flex; }
+  .modal{
+    background:#fff; border-radius:24px; padding:26px 22px; max-width:420px; width:100%; text-align:center;
+    box-shadow:0 20px 60px rgba(60,20,120,.4); border:3px solid #fff; animation:pop .4s cubic-bezier(.2,1.4,.4,1);
+  }
+  @keyframes pop{ 0%{transform:scale(.6); opacity:0;} 100%{transform:scale(1); opacity:1;} }
+  .modal .big-ic{ font-size:64px; animation:spin 2s ease-in-out infinite; }
+  @keyframes spin{ 0%,100%{transform:rotate(-8deg) scale(1);} 50%{transform:rotate(8deg) scale(1.08);} }
+  .modal h2{ margin:6px 0; font-size:30px; font-weight:900; color:var(--brand); }
+  .modal .final-score{ font-size:52px; font-weight:900; background:linear-gradient(90deg,#7b2ff7,#f107a3); -webkit-background-clip:text; background-clip:text; color:transparent; margin:4px 0; }
+  .stars{ font-size:34px; letter-spacing:4px; margin:4px 0 10px; }
+  .modal .detail{ font-size:17px; color:#6a5a96; font-weight:600; margin-bottom:14px; }
+  .name-input{ width:100%; padding:13px 14px; font-size:19px; border:2px solid var(--line); border-radius:12px; text-align:center; font-family:inherit; font-weight:700; margin-bottom:12px; color:var(--ink); }
+  .name-input:focus{ outline:none; border-color:var(--brand); }
+  .modal-btns{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+
+  /* 彩帶 */
+  .confetti{ position:fixed; inset:0; pointer-events:none; z-index:60; overflow:hidden; }
+  .confetti i{ position:absolute; width:10px; height:16px; top:-20px; opacity:.95; animation:fall linear forwards; }
+  @keyframes fall{ to{ transform:translateY(105vh) rotate(720deg); opacity:1; } }
+
+  .hint-note{ font-size:14.5px; color:#8a79b8; text-align:center; margin-top:10px; font-weight:600; }
+
+  @media (prefers-reduced-motion: reduce){
+    *{ animation-duration:.01ms !important; transition-duration:.05s !important; }
+  }
+</style>
+</head>
+<body>
+<div class="bubbles" id="bubbles"></div>
+
+<div class="wrap">
+  <header class="top">
+    <div class="logo-row">
+      <!-- 內嵌顯微鏡插圖 -->
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <defs>
+          <linearGradient id="mg" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#7b2ff7"/><stop offset="1" stop-color="#f107a3"/>
+          </linearGradient>
+        </defs>
+        <rect x="10" y="52" width="44" height="7" rx="3.5" fill="url(#mg)"/>
+        <path d="M30 52 q-2 -14 6 -20 l6 4 q-8 6 -4 16 z" fill="url(#mg)"/>
+        <rect x="34" y="12" width="9" height="20" rx="4" transform="rotate(20 38 22)" fill="#5b16d0"/>
+        <circle cx="45" cy="9" r="6" fill="#00b894" stroke="#fff" stroke-width="2"/>
+        <rect x="38" y="34" width="5" height="10" rx="2.5" transform="rotate(20 40 39)" fill="#0984e3"/>
+        <rect x="22" y="42" width="20" height="4" rx="2" fill="#ff8c00"/>
+        <circle cx="45" cy="9" r="2.4" fill="#fff"/>
+      </svg>
+      <h1>顯微鏡操作推盤</h1>
+    </div>
+    <p class="subtitle">🧩 滑動方塊，把顯微鏡操作步驟從 <b>1</b> 排到 <b>8</b>，完成正確的操作流程就能過關！</p>
+  </header>
+
+  <div class="stats">
+    <div class="stat"><div class="label">步數</div><div class="value" id="moves">0</div></div>
+    <div class="stat"><div class="label">時間</div><div class="value" id="time">00:00</div></div>
+    <div class="stat score"><div class="label">目前分數</div><div class="value" id="score">—</div></div>
+  </div>
+
+  <div class="main">
+    <!-- 左：拼盤 + 控制 -->
+    <div class="board-card">
+      <div class="board" id="board"></div>
+      <div class="controls">
+        <button class="btn btn-new" id="btnNew"><span class="bi">🔀</span>新遊戲</button>
+        <button class="btn btn-undo" id="btnUndo"><span class="bi">↩️</span>復原</button>
+        <button class="btn btn-hint" id="btnHint"><span class="bi">💡</span>提示順序</button>
+        <button class="btn btn-sound" id="btnSound"><span class="bi">🔊</span>音效開</button>
+      </div>
+      <p class="hint-note">📱 點擊空格旁的方塊即可滑動 ｜ 💻 電腦可用方向鍵操作</p>
+    </div>
+
+    <!-- 右：正確順序 + 排行榜 -->
+    <div class="side">
+      <div class="panel">
+        <h2>🔬 正確操作順序 <span class="tag">學習目標</span></h2>
+        <div class="steps" id="stepGuide"></div>
+      </div>
+      <div class="panel">
+        <h2>🏆 排行榜 <span class="tag">前 8 名</span></h2>
+        <div class="lb" id="leaderboard"></div>
+        <button class="lb-clear" id="btnClearLb">清除排行榜紀錄</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 過關彈窗 -->
+<div class="modal-mask" id="modalMask">
+  <div class="modal">
+    <div class="big-ic">🎉</div>
+    <h2>順序正確，過關！</h2>
+    <div class="stars" id="modalStars">⭐⭐⭐</div>
+    <div class="final-score" id="modalScore">0</div>
+    <div class="detail" id="modalDetail"></div>
+    <input class="name-input" id="playerName" maxlength="12" placeholder="輸入你的名字" value="顯微鏡達人">
+    <div class="modal-btns">
+      <button class="btn btn-new" id="btnSave"><span class="bi">💾</span>存入排行榜</button>
+      <button class="btn btn-wide" id="btnAgain" style="grid-column:auto;"><span class="bi">🔁</span>再玩一次</button>
+    </div>
+  </div>
+</div>
+
+<div class="confetti" id="confetti"></div>
+
+<script>
+/* =========================================================
+   顯微鏡操作步驟資料（正確順序 1→8）
+   ========================================================= */
+const STEPS = [
+  { n:1, icon:'🔬', name:'取鏡安放', desc:'一手握鏡臂、一手托鏡座', color:'#ff6b6b' },
+  { n:2, icon:'💡', name:'對光',     desc:'轉動反光鏡讓視野明亮', color:'#ff9f43' },
+  { n:3, icon:'🧫', name:'放置玻片', desc:'標本對準載物台通光孔', color:'#feca57' },
+  { n:4, icon:'📎', name:'壓片固定', desc:'用壓片夾夾住玻片',     color:'#1dd1a1' },
+  { n:5, icon:'🔍', name:'低倍觀察', desc:'先用低倍物鏡找到影像', color:'#54a0ff' },
+  { n:6, icon:'⚙️', name:'粗調焦距', desc:'轉動粗調節輪對焦',     color:'#5f27cd' },
+  { n:7, icon:'🎯', name:'細調清晰', desc:'轉動細調節輪使影像清晰', color:'#c56cf0' },
+  { n:8, icon:'🔎', name:'高倍放大', desc:'轉換高倍物鏡放大觀察', color:'#ff6b9d' },
+];
+const SOLVED = [1,2,3,4,5,6,7,8,0]; // 0 = 空格
+const LB_KEY = 'microscope_puzzle_lb_v1';
+
+/* =========================================================
+   遊戲狀態
+   ========================================================= */
+let board = SOLVED.slice();
+let history = [];          // 復原用的盤面快照
+let moves = 0;
+let startTime = null;      // 第一步才開始計時
+let timerId = null;
+let elapsed = 0;
+let playing = false;
+let solvedFlag = false;
+let muted = false;
+let tiles = {};            // value -> DOM 元素
+
+/* =========================================================
+   音效（Web Audio API，無需外部檔案）
+   ========================================================= */
+let actx = null;
+function AC(){
+  if(!actx){ try{ actx = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} }
+  if(actx && actx.state==='suspended'){ actx.resume(); }
+  return actx;
+}
+function tone(freq, dur, type='sine', vol=0.2, delay=0){
+  const ctx = AC(); if(!ctx || muted) return;
+  const t = ctx.currentTime + delay;
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(vol, t+0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, t+dur);
+  o.connect(g); g.connect(ctx.destination);
+  o.start(t); o.stop(t+dur+0.02);
+}
+function sSlide(){ tone(440,0.09,'triangle',0.18); tone(660,0.07,'sine',0.12,0.02); }
+function sClick(){ tone(300,0.05,'square',0.1); }
+function sBad(){ tone(150,0.18,'sawtooth',0.16); tone(110,0.2,'square',0.12,0.05); }
+function sSnap(){ tone(880,0.08,'sine',0.16); } // 排對一塊
+function sWin(){
+  const seq=[523,659,784,1047,1319];
+  seq.forEach((f,i)=>{ tone(f,0.28,'triangle',0.22,i*0.12); tone(f*1.5,0.2,'sine',0.08,i*0.12); });
+}
+
+/* =========================================================
+   工具函式
+   ========================================================= */
+const $ = id => document.getElementById(id);
+const rc = i => [Math.floor(i/3), i%3];     // 索引 -> [列,行]
+function adjacent(a,b){
+  const [ra,ca]=rc(a),[rb,cb]=rc(b);
+  return (ra===rb && Math.abs(ca-cb)===1) || (ca===cb && Math.abs(ra-rb)===1);
+}
+function fmtTime(s){ const m=Math.floor(s/60), ss=s%60; return String(m).padStart(2,'0')+':'+String(ss).padStart(2,'0'); }
+
+/* =========================================================
+   建立拼盤 DOM（8 塊方塊只建立一次，之後只改 transform）
+   ========================================================= */
+function buildTiles(){
+  const boardEl = $('board'); boardEl.innerHTML=''; tiles={};
+  STEPS.forEach(s=>{
+    const t = document.createElement('div');
+    t.className='tile'; t.dataset.val = s.n;
+    t.innerHTML = `<div class="face" style="background:linear-gradient(135deg,${s.color},${shade(s.color,-18)})">
+        <div class="num">${s.n}</div>
+        <div class="icon">${s.icon}</div>
+        <div class="name">${s.name}</div>
+      </div>`;
+    t.addEventListener('click', ()=>tryMove(s.n));
+    boardEl.appendChild(t);
+    tiles[s.n]=t;
+  });
+  render();
+}
+function shade(hex, pct){
+  const n=parseInt(hex.slice(1),16);
+  let r=(n>>16)&255,g=(n>>8)&255,b=n&255;
+  r=Math.max(0,Math.min(255,r+pct)); g=Math.max(0,Math.min(255,g+pct)); b=Math.max(0,Math.min(255,b+pct));
+  return '#'+((1<<24)+(r<<16)+(g<<8)+b).toString(16).slice(1);
+}
+
+/* =========================================================
+   繪製：依 board 狀態更新每塊方塊位置
+   ========================================================= */
+function render(){
+  for(let i=0;i<9;i++){
+    const v=board[i]; if(v===0) continue;
+    const [r,c]=rc(i);
+    const el=tiles[v];
+    el.style.setProperty('--tx', (c*100)+'%');
+    el.style.setProperty('--ty', (r*100)+'%');
+    el.style.transform = `translate(${c*100}%, ${r*100}%)`;
+    // 排對位置的方塊高亮
+    el.classList.toggle('correct', v===(i+1));
+  }
+}
+
+/* =========================================================
+   移動
+   ========================================================= */
+function tryMove(val){
+  if(solvedFlag) return;
+  const from = board.indexOf(val);
+  const empty = board.indexOf(0);
+  if(!adjacent(from,empty)){ // 不可移動 → 抖動 + 錯誤音
+    const el=tiles[val]; el.classList.add('shake');
+    sBad(); setTimeout(()=>el.classList.remove('shake'),320); return;
+  }
+  history.push(board.slice());
+  const wasCorrect = (val===from+1);
+  board[empty]=val; board[from]=0;
+  moves++; $('moves').textContent=moves;
+  if(!playing) startGame();
+  render();
+  // 剛好把某塊移到正確位置 → 清脆音；否則一般滑動音
+  const nowCorrect = (val===empty+1);
+  if(nowCorrect && !wasCorrect) sSnap(); else sSlide();
+  updateLiveScore();
+  $('btnUndo').disabled = history.length===0;
+  checkSolved();
+}
+
+/* 方向鍵：箭頭代表「方塊要移動的方向」 */
+function keyMove(e){
+  if(solvedFlag) return;
+  const empty=board.indexOf(0), [er,ec]=rc(empty);
+  let target=-1;
+  if(e.key==='ArrowUp' && er<2)    target=empty+3; // 空格下方的方塊往上
+  if(e.key==='ArrowDown' && er>0)  target=empty-3; // 空格上方的方塊往下
+  if(e.key==='ArrowLeft' && ec<2)  target=empty+1; // 空格右方的方塊往左
+  if(e.key==='ArrowRight' && ec>0) target=empty-1; // 空格左方的方塊往右
+  if(target>=0){ e.preventDefault(); tryMove(board[target]); }
+}
+
+function undo(){
+  if(!history.length || solvedFlag) return;
+  board = history.pop();
+  moves = Math.max(0, moves-1); $('moves').textContent=moves;
+  sClick(); render(); updateLiveScore();
+  $('btnUndo').disabled = history.length===0;
+}
+
+/* =========================================================
+   開始 / 洗牌
+   ========================================================= */
+function startGame(){
+  playing=true; startTime=Date.now()-elapsed*1000;
+  if(timerId) clearInterval(timerId);
+  timerId=setInterval(()=>{
+    elapsed=Math.floor((Date.now()-startTime)/1000);
+    $('time').textContent=fmtTime(elapsed);
+    updateLiveScore();
+  },1000);
+}
+function stopTimer(){ if(timerId){ clearInterval(timerId); timerId=null; } }
+
+function shuffle(){
+  // 從已解狀態隨機做多次合法移動，保證可解且不會一開始就完成
+  board=SOLVED.slice(); let prev=-1;
+  for(let k=0;k<120;k++){
+    const empty=board.indexOf(0);
+    const nb=[];
+    for(let i=0;i<9;i++){ if(i!==prev && adjacent(i,empty)) nb.push(i); }
+    const pick=nb[Math.floor(Math.random()*nb.length)];
+    board[empty]=board[pick]; board[pick]=0; prev=empty;
+  }
+  if(isSolved()) return shuffle();
+  // 重設狀態
+  history=[]; moves=0; elapsed=0; playing=false; solvedFlag=false;
+  startTime=null; stopTimer();
+  $('moves').textContent='0'; $('time').textContent='00:00'; $('score').textContent='—';
+  $('btnUndo').disabled=true;
+  render();
+}
+
+function isSolved(){ return board.every((v,i)=>v===SOLVED[i]); }
+
+/* =========================================================
+   分數
+   ========================================================= */
+function calcScore(){
+  return Math.max(100, Math.round(6000 - moves*30 - elapsed*10));
+}
+function updateLiveScore(){
+  if(!playing){ $('score').textContent='—'; return; }
+  $('score').textContent=calcScore();
+}
+function starsFor(sc){
+  if(sc>=4200) return '⭐⭐⭐';
+  if(sc>=2600) return '⭐⭐';
+  return '⭐';
+}
+
+/* =========================================================
+   過關
+   ========================================================= */
+function checkSolved(){
+  if(!isSolved()) return;
+  solvedFlag=true; playing=false; stopTimer();
+  const sc=calcScore();
+  $('score').textContent=sc;
+  sWin(); confetti();
+  setTimeout(()=>{
+    $('modalScore').textContent=sc;
+    $('modalStars').textContent=starsFor(sc);
+    $('modalDetail').textContent=`步數 ${moves}　｜　時間 ${fmtTime(elapsed)}`;
+    $('modalMask').dataset.score=sc; $('modalMask').dataset.moves=moves; $('modalMask').dataset.time=elapsed;
+    $('modalMask').classList.add('show');
+    $('playerName').focus(); $('playerName').select();
+  },600);
+}
+
+/* =========================================================
+   排行榜（localStorage，含容錯，無法使用時退回記憶體）
+   ========================================================= */
+let memLB=[];
+function loadLB(){
+  try{ const raw=localStorage.getItem(LB_KEY); return raw?JSON.parse(raw):[]; }
+  catch(e){ return memLB.slice(); }
+}
+function saveLB(list){
+  memLB=list.slice();
+  try{ localStorage.setItem(LB_KEY, JSON.stringify(list)); }catch(e){}
+}
+function addScore(name, sc, mv, tm){
+  const list=loadLB();
+  list.push({ name:name||'匿名', score:sc, moves:mv, time:tm, date:new Date().toLocaleDateString('zh-TW') });
+  list.sort((a,b)=>b.score-a.score);
+  const top=list.slice(0,8);
+  saveLB(top); renderLB(); return top.findIndex(x=>x.score===sc && x.name===(name||'匿名'));
+}
+function renderLB(){
+  const list=loadLB(); const box=$('leaderboard');
+  if(!list.length){ box.innerHTML='<div class="lb-empty">尚無紀錄，快來搶第一名！🥇</div>'; return; }
+  box.innerHTML=list.map((r,i)=>`
+    <div class="lb-row">
+      <div class="rk">${['🥇','🥈','🥉'][i]||(i+1)}</div>
+      <div><div class="nm">${escapeHtml(r.name)}</div><div class="meta">${r.moves} 步 · ${fmtTime(r.time)} · ${r.date}</div></div>
+      <div class="sc">${r.score}</div>
+    </div>`).join('');
+}
+function escapeHtml(s){ return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+/* =========================================================
+   正確順序面板
+   ========================================================= */
+function renderGuide(){
+  $('stepGuide').innerHTML = STEPS.map(s=>`
+    <div class="step-item" style="--c:${s.color}">
+      <div class="si-num">${s.n}</div>
+      <div class="si-ic">${s.icon}</div>
+      <div class="si-txt"><b>${s.name}</b><small>${s.desc}</small></div>
+    </div>`).join('');
+}
+function flashGuide(){
+  const items=document.querySelectorAll('.step-item');
+  items.forEach((el,i)=>setTimeout(()=>{ el.classList.add('flash'); setTimeout(()=>el.classList.remove('flash'),1400); }, i*120));
+  sClick();
+}
+
+/* =========================================================
+   彩帶特效
+   ========================================================= */
+function confetti(){
+  const box=$('confetti'); const colors=['#7b2ff7','#f107a3','#ff8c00','#1dd1a1','#54a0ff','#ffe600'];
+  for(let i=0;i<90;i++){
+    const c=document.createElement('i');
+    c.style.left=Math.random()*100+'vw';
+    c.style.background=colors[i%colors.length];
+    c.style.animationDuration=(1.8+Math.random()*1.8)+'s';
+    c.style.animationDelay=(Math.random()*0.5)+'s';
+    c.style.transform=`rotate(${Math.random()*360}deg)`;
+    if(Math.random()>.5) c.style.borderRadius='50%';
+    box.appendChild(c);
+    setTimeout(()=>c.remove(),4000);
+  }
+}
+
+/* =========================================================
+   背景泡泡
+   ========================================================= */
+function makeBubbles(){
+  const b=$('bubbles');
+  for(let i=0;i<12;i++){
+    const s=document.createElement('span');
+    const size=30+Math.random()*70;
+    s.style.width=s.style.height=size+'px';
+    s.style.left=Math.random()*100+'vw';
+    s.style.animationDuration=(14+Math.random()*16)+'s';
+    s.style.animationDelay=(-Math.random()*20)+'s';
+    b.appendChild(s);
+  }
+}
+
+/* =========================================================
+   事件綁定
+   ========================================================= */
+$('btnNew').addEventListener('click', ()=>{ sClick(); shuffle(); });
+$('btnUndo').addEventListener('click', undo);
+$('btnHint').addEventListener('click', flashGuide);
+$('btnSound').addEventListener('click', e=>{
+  muted=!muted;
+  const btn=$('btnSound');
+  btn.innerHTML = muted ? '<span class="bi">🔇</span>音效關' : '<span class="bi">🔊</span>音效開';
+  if(!muted) sClick();
+});
+document.addEventListener('keydown', keyMove);
+
+$('btnSave').addEventListener('click', ()=>{
+  const m=$('modalMask');
+  addScore($('playerName').value.trim().slice(0,12), +m.dataset.score, +m.dataset.moves, +m.dataset.time);
+  $('btnSave').disabled=true; $('btnSave').innerHTML='<span class="bi">✅</span>已存入';
+  sSnap();
+});
+$('btnAgain').addEventListener('click', ()=>{
+  $('modalMask').classList.remove('show');
+  $('btnSave').disabled=false; $('btnSave').innerHTML='<span class="bi">💾</span>存入排行榜';
+  sClick(); shuffle();
+});
+$('btnClearLb').addEventListener('click', ()=>{
+  if(confirm('確定要清除所有排行榜紀錄嗎？')){ saveLB([]); renderLB(); }
+});
+
+/* =========================================================
+   初始化
+   ========================================================= */
+makeBubbles();
+renderGuide();
+renderLB();
+buildTiles();
+shuffle();
+</script>
+</body>
+</html>
